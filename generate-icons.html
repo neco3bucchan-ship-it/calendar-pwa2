@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PWAアイコン生成ツール</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2563eb;
+        }
+        .preview {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .preview-item {
+            text-align: center;
+        }
+        canvas {
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #1d4ed8;
+        }
+        .instructions {
+            background: #eff6ff;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px 0;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📅 PWAアイコン生成ツール</h1>
+        <p>このツールで、カレンダーアプリのPWAアイコン（PNG形式）を生成できます。</p>
+        
+        <div class="instructions">
+            <h3>使い方：</h3>
+            <ol>
+                <li>「アイコンを生成」ボタンをクリック</li>
+                <li>生成されたアイコンを右クリックして「名前を付けて画像を保存」</li>
+                <li>保存したファイルを <code>calendar-pwa/public/</code> フォルダに配置</li>
+            </ol>
+        </div>
+
+        <div class="preview">
+            <div class="preview-item">
+                <h3>192x192</h3>
+                <canvas id="canvas192" width="192" height="192"></canvas>
+                <button onclick="downloadIcon(192)">📥 192x192.png をダウンロード</button>
+            </div>
+            <div class="preview-item">
+                <h3>512x512</h3>
+                <canvas id="canvas512" width="512" height="512"></canvas>
+                <button onclick="downloadIcon(512)">📥 512x512.png をダウンロード</button>
+            </div>
+        </div>
+
+        <button onclick="generateIcons()" style="background: #10b981; font-size: 18px; padding: 15px 30px;">
+            🎨 アイコンを生成
+        </button>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        function drawIcon(canvas, size) {
+            const ctx = canvas.getContext('2d');
+            const scale = size / 512; // 512を基準にスケール
+            
+            // 背景（青系のグラデーション）
+            const gradient = ctx.createLinearGradient(0, 0, size, size);
+            gradient.addColorStop(0, '#2563eb');
+            gradient.addColorStop(1, '#1d4ed8');
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(size/2, size/2, size/2 * 0.94, 0, Math.PI * 2);
+            ctx.fill();
+
+            // カレンダーの本体
+            const calX = size * 0.234;
+            const calY = size * 0.273;
+            const calW = size * 0.531;
+            const calH = size * 0.547;
+            const cornerRadius = size * 0.023;
+
+            // カレンダーの背景
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            roundRect(ctx, calX, calY, calW, calH, cornerRadius);
+            ctx.fill();
+
+            // カレンダーのヘッダー（青）
+            ctx.fillStyle = '#2563eb';
+            roundRect(ctx, calX, calY, calW, calH * 0.286, cornerRadius);
+            ctx.fill();
+
+            // リング（左上と右上）
+            const ringY = size * 0.391;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(size * 0.352, ringY, size * 0.016, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(size * 0.648, ringY, size * 0.016, 0, Math.PI * 2);
+            ctx.fill();
+
+            // リングを結ぶ線
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = size * 0.006;
+            ctx.beginPath();
+            ctx.moveTo(size * 0.352, ringY);
+            ctx.lineTo(size * 0.648, ringY);
+            ctx.stroke();
+
+            // 日付の数字（31）
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${size * 0.094}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('31', size/2, size * 0.459);
+
+            // 週のヘッダー（日、月、火、水、木、金）
+            const weekDays = ['日', '月', '火', '水', '木', '金'];
+            const headerY = size * 0.547;
+            const dayWidth = calW / 6;
+            ctx.fillStyle = '#64748b';
+            ctx.font = `bold ${size * 0.039}px Arial`;
+            weekDays.forEach((day, i) => {
+                const x = calX + dayWidth * (i + 0.5);
+                ctx.fillText(day, x, headerY);
+            });
+
+            // 日付のマス（一部をハイライト）
+            const cellY = size * 0.586;
+            const cellSize = size * 0.063;
+            const cellSpacing = dayWidth;
+            
+            // 1日目（ハイライト）
+            roundRect(ctx, calX + cellSpacing * 0.5 - cellSize/2, cellY, cellSize, cellSize, size * 0.008);
+            ctx.fillStyle = '#eff6ff';
+            ctx.fill();
+            ctx.fillStyle = '#2563eb';
+            ctx.font = `bold ${size * 0.035}px Arial`;
+            ctx.fillText('1', calX + cellSpacing * 0.5, cellY + cellSize/2);
+
+            // 2日目（ハイライト）
+            roundRect(ctx, calX + cellSpacing * 1.5 - cellSize/2, cellY, cellSize, cellSize, size * 0.008);
+            ctx.fillStyle = '#eff6ff';
+            ctx.fill();
+            ctx.fillStyle = '#2563eb';
+            ctx.fillText('2', calX + cellSpacing * 1.5, cellY + cellSize/2);
+
+            // 3日目（選択中 - 青背景）
+            roundRect(ctx, calX + cellSpacing * 2.5 - cellSize/2, cellY, cellSize, cellSize, size * 0.008);
+            ctx.fillStyle = '#2563eb';
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText('3', calX + cellSpacing * 2.5, cellY + cellSize/2);
+
+            // 4日目（ハイライト）
+            roundRect(ctx, calX + cellSpacing * 3.5 - cellSize/2, cellY, cellSize, cellSize, size * 0.008);
+            ctx.fillStyle = '#eff6ff';
+            ctx.fill();
+            ctx.fillStyle = '#2563eb';
+            ctx.fillText('4', calX + cellSpacing * 3.5, cellY + cellSize/2);
+
+            // 5日目（ハイライト）
+            roundRect(ctx, calX + cellSpacing * 4.5 - cellSize/2, cellY, cellSize, cellSize, size * 0.008);
+            ctx.fillStyle = '#eff6ff';
+            ctx.fill();
+            ctx.fillStyle = '#2563eb';
+            ctx.fillText('5', calX + cellSpacing * 4.5, cellY + cellSize/2);
+
+            // 装飾的なアクセント（黄色の点）
+            const dotY = size * 0.742;
+            ctx.fillStyle = '#fbbf24';
+            [size * 0.5, size * 0.547, size * 0.594].forEach(x => {
+                ctx.beginPath();
+                ctx.arc(x, dotY, size * 0.008, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function roundRect(ctx, x, y, width, height, radius) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function generateIcons() {
+            const canvas192 = document.getElementById('canvas192');
+            const canvas512 = document.getElementById('canvas512');
+            const statusDiv = document.getElementById('status');
+
+            try {
+                drawIcon(canvas192, 192);
+                drawIcon(canvas512, 512);
+                
+                statusDiv.innerHTML = '<div class="status success">✅ アイコンが生成されました！上記のボタンからダウンロードしてください。</div>';
+            } catch (error) {
+                statusDiv.innerHTML = `<div class="status error">❌ エラーが発生しました: ${error.message}</div>`;
+            }
+        }
+
+        function downloadIcon(size) {
+            const canvas = document.getElementById(`canvas${size}`);
+            const link = document.createElement('a');
+            link.download = `icon-${size}x${size}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status success">✅ icon-${size}x${size}.png をダウンロードしました！<br>このファイルを <code>calendar-pwa/public/</code> フォルダに配置してください。</div>`;
+        }
+
+        // ページ読み込み時に自動生成
+        window.onload = function() {
+            generateIcons();
+        };
+    </script>
+</body>
+</html>
+
